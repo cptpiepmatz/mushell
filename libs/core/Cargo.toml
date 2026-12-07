@@ -1,0 +1,6 @@
+[package]
+name = "mu-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

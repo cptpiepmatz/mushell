@@ -1,0 +1,8 @@
+[workspace]
+members = ["app", "libs/*", "modules/*"]
+default-members = ["app"]
+resolver = "3"
+
+[workspace.package]
+version = "0.200.0"
+edition = "2024"
