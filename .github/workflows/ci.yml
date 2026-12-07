@@ -1,0 +1,20 @@
+name: continous integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tombi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tombi-toml/setup-tombi@v1.11.4
+      - name: Check TOML formatting
+        run: tombi format --check
+      - name: Lint TOML
+        run: tombi lint
