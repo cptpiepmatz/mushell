@@ -1,8 +1,15 @@
 [workspace]
 resolver = "3"
-members = ["app", "libs/*", "modules/*"]
+members = ["app", "libs/*", "modules/*", "xtask"]
 default-members = ["app"]
 
 [workspace.package]
 version = "0.200.0"
 edition = "2024"
+
+[workspace.dependencies]
+anyhow = "1"
+cargo_metadata = "0.23"
+indoc = "2"
+lexopt = "0.3"
+nu-ansi-term = "0.50"
