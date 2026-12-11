@@ -77,8 +77,22 @@ name = "mu"
 version = "0.200.0"
 
 [[package]]
+name = "mu-abi"
+version = "0.1.0"
+
+[[package]]
 name = "mu-core"
 version = "0.200.0"
+dependencies = [
+ "mu-protocol",
+]
+
+[[package]]
+name = "mu-protocol"
+version = "0.200.0"
+dependencies = [
+ "mu-abi",
+]
 
 [[package]]
 name = "nu-ansi-term"

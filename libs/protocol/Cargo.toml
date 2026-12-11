@@ -1,0 +1,7 @@
+[package]
+name = "mu-protocol"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mu-abi.workspace = true

@@ -12,4 +12,6 @@ anyhow = "1"
 cargo_metadata = "0.23"
 indoc = "2"
 lexopt = "0.3"
+mu-abi = { version = "0.1.0", path = "libs/abi" }
+mu-protocol = { path = "libs/protocol" }
 nu-ansi-term = "0.50"
