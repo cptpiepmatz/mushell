@@ -55,7 +55,7 @@ static COLOR_ENABLED: LazyLock<Streams<bool>> = LazyLock::new(|| {
 
 static HELP_STYLES: LazyLock<Streams<(Style, Style)>> = LazyLock::new(|| {
     COLOR_ENABLED.map(|enabled| match *enabled {
-        true => (Color::Green.bold(), Color::Cyan.bold()),
+        true => (Color::LightGreen.bold(), Color::Cyan.bold()),
         false => (Style::new(), Style::new()),
     })
 });
