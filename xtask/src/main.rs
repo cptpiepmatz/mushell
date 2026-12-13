@@ -112,8 +112,8 @@ fn build(mut args: lexopt::Parser) -> Result<()> {
             arg => return Err(arg.unexpected().into()),
         }
     }
-    let modules = modules()?;
-    let packages = all_packages(&modules);
+    let plugins = plugins()?;
+    let packages = all_packages(&plugins);
     for package in &requested {
         ensure!(
             packages.contains(package),
@@ -125,7 +125,7 @@ fn build(mut args: lexopt::Parser) -> Result<()> {
         true => packages,
         false => requested,
     };
-    build_packages(&packages, &modules)
+    build_packages(&packages, &plugins)
 }
 
 fn run(mut args: lexopt::Parser) -> Result<()> {
@@ -137,8 +137,8 @@ fn run(mut args: lexopt::Parser) -> Result<()> {
             arg => return Err(arg.unexpected().into()),
         }
     }
-    let modules = modules()?;
-    build_packages(&all_packages(&modules), &modules)?;
+    let plugins = plugins()?;
+    build_packages(&all_packages(&plugins), &plugins)?;
     cargo()
         .args(["run", "-p", "mu", "--"])
         .args(run_args)
@@ -150,10 +150,10 @@ fn run(mut args: lexopt::Parser) -> Result<()> {
     Ok(())
 }
 
-fn all_packages(modules: &[Module]) -> Vec<String> {
-    modules
+fn all_packages(plugins: &[Plugin]) -> Vec<String> {
+    plugins
         .iter()
-        .map(|module| module.name.clone())
+        .map(|plugin| plugin.name.clone())
         .chain(["mu".into()])
         .collect()
 }
@@ -164,34 +164,34 @@ fn cargo() -> Command {
     command
 }
 
-struct Module {
+struct Plugin {
     name: String,
     id: PackageId,
 }
 
-fn modules() -> Result<Vec<Module>> {
+fn plugins() -> Result<Vec<Plugin>> {
     let metadata = MetadataCommand::new()
         .cargo_path(CARGO.deref())
         .current_dir(ROOT.deref())
         .no_deps()
         .exec()
         .context("failed to get Cargo metadata")?;
-    let module_dir = ROOT.join("modules");
-    let mut modules = Vec::new();
+    let plugin_dir = ROOT.join("plugins");
+    let mut plugins = Vec::new();
     for package in metadata.packages {
         let manifest = package.manifest_path.as_std_path();
-        if manifest.parent().and_then(Path::parent) == Some(module_dir.as_path()) {
-            modules.push(Module {
+        if manifest.parent().and_then(Path::parent) == Some(plugin_dir.as_path()) {
+            plugins.push(Plugin {
                 name: package.name.to_string(),
                 id: package.id,
             });
         }
     }
-    modules.sort_by(|left, right| left.name.cmp(&right.name));
-    Ok(modules)
+    plugins.sort_by(|left, right| left.name.cmp(&right.name));
+    Ok(plugins)
 }
 
-fn build_packages(packages: &[String], modules: &[Module]) -> Result<()> {
+fn build_packages(packages: &[String], plugins: &[Plugin]) -> Result<()> {
     let mut command = cargo();
     command.args(["build", "--message-format=json-render-diagnostics"]);
     for package in packages {
@@ -202,10 +202,10 @@ fn build_packages(packages: &[String], modules: &[Module]) -> Result<()> {
         .spawn()
         .context("failed to start cargo build")?;
     let stdout = child.stdout.take().context("missing Cargo stdout")?;
-    let selected: HashSet<&PackageId> = modules
+    let selected: HashSet<&PackageId> = plugins
         .iter()
-        .filter(|module| packages.contains(&module.name))
-        .map(|module| &module.id)
+        .filter(|plugin| packages.contains(&plugin.name))
+        .map(|plugin| &plugin.id)
         .collect();
     let artifacts = (|| -> Result<Vec<(PathBuf, PathBuf)>> {
         let mut artifacts = Vec::new();
@@ -220,7 +220,7 @@ fn build_packages(packages: &[String], modules: &[Module]) -> Result<()> {
             }
             for file in artifact.filenames {
                 let source = file.into_std_path_buf();
-                if let Some(destination) = module_path(&source, &artifact.target.name) {
+                if let Some(destination) = plugin_path(&source, &artifact.target.name) {
                     artifacts.push((source, destination));
                 }
             }
@@ -254,7 +254,7 @@ fn build_packages(packages: &[String], modules: &[Module]) -> Result<()> {
     Ok(())
 }
 
-fn module_path(source: &Path, name: &str) -> Option<PathBuf> {
+fn plugin_path(source: &Path, name: &str) -> Option<PathBuf> {
     let extension = source.extension()?.to_str()?;
     match extension {
         "dll" | "so" | "dylib" => Some(source.with_file_name(format!("{name}.nu.{extension}"))),
@@ -274,7 +274,7 @@ mod tests {
             ("target/debug/libmath.dylib", "target/debug/math.nu.dylib"),
         ] {
             assert_eq!(
-                module_path(Path::new(source), "math"),
+                plugin_path(Path::new(source), "math"),
                 Some(PathBuf::from(expected))
             );
         }
@@ -289,7 +289,7 @@ mod tests {
             "libmath.rlib",
             "math",
         ] {
-            assert_eq!(module_path(Path::new(source), "math"), None);
+            assert_eq!(plugin_path(Path::new(source), "math"), None);
         }
     }
 }

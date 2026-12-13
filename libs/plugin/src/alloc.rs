@@ -1,8 +1,8 @@
 use std::alloc::GlobalAlloc;
 
-pub struct ModuleAlloc;
+pub struct PluginAlloc;
 
-unsafe impl GlobalAlloc for ModuleAlloc {
+unsafe impl GlobalAlloc for PluginAlloc {
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
         match crate::RUNTIME.get() {
             Some(runtime) => unsafe { (runtime.alloc.alloc)(layout.into()) },

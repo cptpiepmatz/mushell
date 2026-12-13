@@ -1,7 +1,10 @@
 [package]
-name = "mu-module"
+name = "str"
 version.workspace = true
 edition.workspace = true
 
+[lib]
+crate-type = ["cdylib"]
+
 [dependencies]
-mu-abi.workspace = true
+mu-plugin.workspace = true

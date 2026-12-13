@@ -66,7 +66,7 @@ checksum = "803ec87c9cfb29b9d2633f20cba1f488db3fd53f2158b1024cbefb47ba05d413"
 name = "math"
 version = "0.200.0"
 dependencies = [
- "mu-module",
+ "mu-plugin",
 ]
 
 [[package]]
@@ -92,7 +92,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mu-module"
+name = "mu-plugin"
 version = "0.200.0"
 dependencies = [
  "mu-abi",
@@ -195,7 +195,7 @@ dependencies = [
 name = "str"
 version = "0.200.0"
 dependencies = [
- "mu-module",
+ "mu-plugin",
 ]
 
 [[package]]

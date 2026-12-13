@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "libs/*", "modules/*", "xtask"]
+members = ["app", "libs/*", "plugins/*", "xtask"]
 default-members = ["app"]
 
 [workspace.package]
@@ -13,6 +13,6 @@ cargo_metadata = "0.23"
 indoc = "2"
 lexopt = "0.3"
 mu-abi = { version = "0.1.0", path = "libs/abi" }
-mu-module = { path = "libs/module" }
+mu-plugin = { path = "libs/plugin" }
 mu-protocol = { path = "libs/protocol" }
 nu-ansi-term = "0.50"
