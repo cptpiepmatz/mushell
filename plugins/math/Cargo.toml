@@ -7,4 +7,5 @@ edition.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
+mu-abi.workspace = true
 mu-plugin.workspace = true

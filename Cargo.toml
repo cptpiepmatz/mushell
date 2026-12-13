@@ -16,3 +16,4 @@ mu-abi = { version = "0.1.0", path = "libs/abi" }
 mu-plugin = { path = "libs/plugin" }
 mu-protocol = { path = "libs/protocol" }
 nu-ansi-term = "0.50"
+quote = "1"
