@@ -1,0 +1,8 @@
+[package]
+name = "mu-engine"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mu-abi.workspace = true
+mu-protocol.workspace = true
