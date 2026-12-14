@@ -68,6 +68,7 @@ version = "0.200.0"
 dependencies = [
  "mu-abi",
  "mu-plugin",
+ "mu-protocol",
 ]
 
 [[package]]
@@ -109,6 +110,7 @@ name = "mu-protocol"
 version = "0.200.0"
 dependencies = [
  "mu-abi",
+ "semver",
 ]
 
 [[package]]

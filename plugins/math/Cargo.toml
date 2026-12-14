@@ -9,3 +9,4 @@ crate-type = ["cdylib"]
 [dependencies]
 mu-abi.workspace = true
 mu-plugin.workspace = true
+mu-protocol.workspace = true

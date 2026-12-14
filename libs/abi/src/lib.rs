@@ -3,6 +3,7 @@
 //! Keep this crate dependency-free and restrict boundary types to ABI-safe layouts.
 
 pub mod alloc;
+pub mod plugin;
 pub mod version;
 
 #[repr(C)]
