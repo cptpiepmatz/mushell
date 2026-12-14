@@ -8,7 +8,7 @@ default = ["semver"]
 semver = ["dep:semver"]
 
 [dependencies]
-semver = { workspace = true, optional = true}
+semver = { workspace = true, optional = true }
 
 [build-dependencies]
 quote.workspace = true
