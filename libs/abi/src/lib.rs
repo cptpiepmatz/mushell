@@ -2,19 +2,8 @@
 //!
 //! Keep this crate dependency-free and restrict boundary types to ABI-safe layouts.
 
-use std::ffi::CStr;
-
 pub mod alloc;
-
-#[repr(C)]
-pub struct Version {
-    major: usize,
-    minor: usize,
-    patch: usize,
-    pre: &'static CStr
-}
-
-include!(concat!(env!("OUT_DIR"), "/version.rs"));
+pub mod version;
 
 #[repr(C)]
 pub struct Runtime {

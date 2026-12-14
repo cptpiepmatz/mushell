@@ -17,3 +17,4 @@ mu-plugin = { path = "libs/plugin" }
 mu-protocol = { path = "libs/protocol" }
 nu-ansi-term = "0.50"
 quote = "1"
+semver = "1"
