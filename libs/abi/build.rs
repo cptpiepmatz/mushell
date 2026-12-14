@@ -32,7 +32,7 @@ fn build_version() {
         .expect("could not parse version patch");
 
     let code = quote::quote! {
-        pub const VERSION: Version = Version {
+        pub const VERSION: CoreVersion = CoreVersion {
             major: #major,
             minor: #minor,
             patch: #patch,
