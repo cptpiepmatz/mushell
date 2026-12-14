@@ -12,7 +12,7 @@ jobs:
   tombi:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: tombi-toml/setup-tombi@v1.11.4
       - name: Check TOML formatting
         run: tombi format --check
