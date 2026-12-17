@@ -1,4 +1,4 @@
-use std::ffi::CString;
+use crate::String;
 
 include!(concat!(env!("OUT_DIR"), "/version.rs"));
 
@@ -10,19 +10,20 @@ pub struct CoreVersion {
     pub patch: u64,
 }
 
+#[repr(C)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Version {
     pub core: CoreVersion,
-    pub pre: CString,
-    pub build: CString,
+    pub pre: String,
+    pub build: String,
 }
 
 impl From<CoreVersion> for Version {
     fn from(core: CoreVersion) -> Self {
         Self {
             core,
-            pre: CString::default(),
-            build: CString::default(),
+            pre: String::default(),
+            build: String::default(),
         }
     }
 }
@@ -77,10 +78,8 @@ impl From<semver::Version> for Version {
                 minor: version.minor,
                 patch: version.patch,
             },
-            pre: CString::new(version.pre.as_str())
-                .expect("semver prerelease cannot contain NUL bytes"),
-            build: CString::new(version.build.as_str())
-                .expect("semver build metadata cannot contain NUL bytes"),
+            pre: version.pre.as_str().to_owned().into(),
+            build: version.build.as_str().to_owned().into(),
         }
     }
 }
@@ -88,7 +87,6 @@ impl From<semver::Version> for Version {
 #[cfg(feature = "semver")]
 #[derive(Debug)]
 pub enum ParseVersionError {
-    InvalidUtf8(std::str::Utf8Error),
     InvalidSemver(semver::Error),
 }
 
@@ -101,20 +99,9 @@ impl TryFrom<Version> for semver::Version {
             major: version.core.major,
             minor: version.core.minor,
             patch: version.core.patch,
-            pre: semver::Prerelease::new(
-                version
-                    .pre
-                    .to_str()
-                    .map_err(ParseVersionError::InvalidUtf8)?,
-            )
-            .map_err(ParseVersionError::InvalidSemver)?,
-            build: semver::BuildMetadata::new(
-                version
-                    .build
-                    .to_str()
-                    .map_err(ParseVersionError::InvalidUtf8)?,
-            )
-            .map_err(ParseVersionError::InvalidSemver)?,
+            pre: semver::Prerelease::new(&version.pre).map_err(ParseVersionError::InvalidSemver)?,
+            build: semver::BuildMetadata::new(&version.build)
+                .map_err(ParseVersionError::InvalidSemver)?,
         })
     }
 }

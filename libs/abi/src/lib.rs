@@ -4,7 +4,10 @@
 
 pub mod alloc;
 pub mod plugin;
+mod string;
 pub mod version;
+
+pub use string::String;
 
 #[repr(C)]
 pub struct Runtime {
