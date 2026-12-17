@@ -28,14 +28,3 @@ pub struct PluginVTable {
 
 /// Creates and transfers a fresh plugin instance after successful runtime initialization.
 pub type GetMetadata = unsafe extern "C" fn() -> PluginMetadata;
-
-unsafe extern "C" {
-    /// Creates metadata and transfers ownership of its plugin instance to the caller.
-    ///
-    /// # Safety
-    ///
-    /// Runtime initialization must have succeeded. The caller must destroy the
-    /// instance exactly once through its vtable before unloading the library.
-    #[link_name = "mu_plugin_metadata"]
-    pub unsafe fn metadata() -> PluginMetadata;
-}
