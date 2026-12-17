@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "libs/*", "plugins/*", "xtask"]
+members = ["app", "libs/*", "libs/*/macros", "plugins/*", "xtask"]
 default-members = ["app"]
 
 [workspace.package]
@@ -14,7 +14,10 @@ indoc = "2"
 lexopt = "0.3"
 mu-abi = { path = "libs/abi", version = "0.1.0" }
 mu-plugin = { path = "libs/plugin" }
+mu-plugin-macros = { path = "libs/plugin/macros" }
 mu-protocol = { path = "libs/protocol" }
 nu-ansi-term = "0.50"
+proc-macro2 = "1"
 quote = "1"
 semver = "1"
+syn = "2"

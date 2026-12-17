@@ -5,4 +5,5 @@ edition.workspace = true
 
 [dependencies]
 mu-abi.workspace = true
+mu-plugin-macros.workspace = true
 mu-protocol.workspace = true
