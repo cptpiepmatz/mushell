@@ -223,6 +223,8 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
             unsafe { ::mu_plugin::init(runtime) }
         }
 
+        const _: ::mu_abi::Init = init;
+
         /// Creates metadata and transfers a fresh plugin instance to the host.
         ///
         /// # Safety
@@ -235,6 +237,8 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
             let metadata = #metadata_ident::new(plugin);
             ::mu_protocol::plugin::PluginMetadataExt::into_abi_plugin_metadata(metadata)
         }
+
+        const _: ::mu_abi::plugin::GetMetadata = plugin_metadata;
 
         #[cfg(not(test))]
         #[global_allocator]
