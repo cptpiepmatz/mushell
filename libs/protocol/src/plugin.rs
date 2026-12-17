@@ -12,11 +12,14 @@ pub enum PluginMetadataError {
 }
 
 pub trait PluginMetadataExt: PluginMetadata {
-    fn as_abi_plugin_metadata(&self) -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError>;
+    fn as_abi_plugin_metadata(&self)
+    -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError>;
 }
 
 impl<P: PluginMetadata + ?Sized> PluginMetadataExt for P {
-    fn as_abi_plugin_metadata(&self) -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError> {
+    fn as_abi_plugin_metadata(
+        &self,
+    ) -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError> {
         Ok(mu_abi::plugin::PluginMetadata {
             name: CString::new(self.name()).map_err(PluginMetadataError::InvalidName)?,
             description: CString::new(self.description())

@@ -65,10 +65,12 @@ static USAGE: LazyLock<Streams<String>> = LazyLock::new(|| {
         indoc::formatdoc! {"
             {heading} {build} [PACKAGE ...]
                    {run} [-- ARGS ...]
+                   {fmt}
             ",
             heading = heading.paint("Usage:"),
             build = literal.paint("cargo xtask build"),
             run = literal.paint("cargo xtask run"),
+            fmt = literal.paint("cargo xtask fmt"),
         }
     })
 });
@@ -95,6 +97,7 @@ fn task() -> Result<()> {
         Some(Value(task)) => match task.to_str() {
             Some("build") => build(args),
             Some("run") => run(args),
+            Some("fmt") => fmt(args),
             _ => Err(Value(task).unexpected().into()),
         },
         Some(Short('h') | Long("help")) => help_and_exit(0),
@@ -147,6 +150,53 @@ fn run(mut args: lexopt::Parser) -> Result<()> {
         .stderr(Stdio::inherit())
         .status()
         .context("failed to start cargo run")?;
+    Ok(())
+}
+
+fn fmt(mut args: lexopt::Parser) -> Result<()> {
+    if let Some(arg) = args.next()? {
+        match arg {
+            Short('h') | Long("help") => help_and_exit(0),
+            arg => return Err(arg.unexpected().into()),
+        }
+    }
+    let status = cargo()
+        .args(["fmt", "--all"])
+        .status()
+        .context("failed to start cargo fmt")?;
+    ensure!(status.success(), "cargo fmt failed: {status}");
+
+    // configuration resolved relative to the process's working directory
+    env::set_current_dir(ROOT.deref()).context("failed to enter workspace root")?;
+    let mut paths = smol::block_on(tombi_glob::WalkDir::new(ROOT.deref()).walk())
+        .context("failed to discover TOML files")?;
+    paths.sort();
+    let mut failed = false;
+    for path in &paths {
+        let source = fs::read_to_string(path)
+            .with_context(|| format!("failed to read `{}`", path.display()))?;
+        let result = tombi_lib::format_sync(
+            source.clone(),
+            path.to_string_lossy().into_owned(),
+            tombi_lib::Options::default(),
+        )
+        .with_context(|| format!("failed to format `{}`", path.display()))?;
+        for diagnostic in &result.diagnostics {
+            eprintln!(
+                "{}: {}: {}",
+                path.display(),
+                diagnostic.code(),
+                diagnostic.message()
+            );
+        }
+        match result.formatted {
+            Some(formatted) if formatted != source => fs::write(path, formatted)
+                .with_context(|| format!("failed to write `{}`", path.display()))?,
+            Some(_) => {}
+            None => failed = true,
+        }
+    }
+    ensure!(!failed, "TOML formatting failed");
     Ok(())
 }
 
