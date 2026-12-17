@@ -1,15 +1,11 @@
-use std::ffi::{CString, NulError};
-
 pub trait PluginMetadata {
     fn name(&self) -> &str;
     fn description(&self) -> &str;
     fn version(&self) -> crate::Version;
 }
 
-pub enum PluginMetadataError {
-    InvalidName(NulError),
-    InvalidDescription(NulError),
-}
+/// Reserved for metadata conversion failures; conversion is currently infallible.
+pub enum PluginMetadataError {}
 
 pub trait PluginMetadataExt: PluginMetadata {
     fn as_abi_plugin_metadata(&self)
@@ -21,9 +17,8 @@ impl<P: PluginMetadata + ?Sized> PluginMetadataExt for P {
         &self,
     ) -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError> {
         Ok(mu_abi::plugin::PluginMetadata {
-            name: CString::new(self.name()).map_err(PluginMetadataError::InvalidName)?,
-            description: CString::new(self.description())
-                .map_err(PluginMetadataError::InvalidDescription)?,
+            name: self.name().to_owned().into(),
+            description: self.description().to_owned().into(),
             version: self.version().into(),
         })
     }
@@ -32,5 +27,26 @@ impl<P: PluginMetadata + ?Sized> PluginMetadataExt for P {
 pub trait Plugin {
     type Metadata: PluginMetadata;
 
+    fn metadata(&self) -> &Self::Metadata;
+
     // TODO: add lifecycle hooks in the future
+}
+
+pub enum PluginError {
+    Metadata(PluginMetadataError),
+}
+
+pub trait PluginExt: Plugin {
+    fn as_abi_plugin(&self) -> Result<mu_abi::plugin::Plugin, PluginError>;
+}
+
+impl<P: Plugin + ?Sized> PluginExt for P {
+    fn as_abi_plugin(&self) -> Result<mu_abi::plugin::Plugin, PluginError> {
+        Ok(mu_abi::plugin::Plugin {
+            metadata: self
+                .metadata()
+                .as_abi_plugin_metadata()
+                .map_err(PluginError::Metadata)?,
+        })
+    }
 }
