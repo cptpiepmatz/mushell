@@ -5,4 +5,5 @@ edition.workspace = true
 
 [dependencies]
 mu-abi.workspace = true
+
 semver.workspace = true

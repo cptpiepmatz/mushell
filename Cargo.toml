@@ -8,15 +8,16 @@ version = "0.200.0"
 edition = "2024"
 
 [workspace.dependencies]
+mu-abi = { path = "libs/abi", version = "0.1.0" }
+mu-plugin = { path = "libs/plugin" }
+mu-plugin-macros = { path = "libs/plugin/macros" }
+mu-protocol = { path = "libs/protocol" }
+
 anyhow = "1.0"
 cargo_metadata = "0.23"
 heck = "0.5"
 indoc = "2.0"
 lexopt = "0.3"
-mu-abi = { path = "libs/abi", version = "0.1.0" }
-mu-plugin = { path = "libs/plugin" }
-mu-plugin-macros = { path = "libs/plugin/macros" }
-mu-protocol = { path = "libs/protocol" }
 nu-ansi-term = "0.50"
 proc-macro2 = "1.0"
 quote = "1.0"
