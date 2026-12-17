@@ -3,7 +3,7 @@ use std::ffi::{CString, NulError};
 pub trait PluginMetadata {
     fn name(&self) -> &str;
     fn description(&self) -> &str;
-    fn version(&self) -> semver::Version;
+    fn version(&self) -> crate::Version;
 }
 
 pub enum PluginMetadataError {

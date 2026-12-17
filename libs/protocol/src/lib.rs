@@ -3,3 +3,5 @@
 //! Higher-level crates build on this crate; FFI consumers need only `mu-abi`.
 
 pub mod plugin;
+
+pub use semver::Version;

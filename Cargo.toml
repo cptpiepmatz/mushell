@@ -10,6 +10,7 @@ edition = "2024"
 [workspace.dependencies]
 anyhow = "1"
 cargo_metadata = "0.23"
+heck = "0.5"
 indoc = "2"
 lexopt = "0.3"
 mu-abi = { path = "libs/abi", version = "0.1.0" }
@@ -21,4 +22,5 @@ proc-macro2 = "1"
 quote = "1"
 semver = "1"
 smol = "2"
+strsim = "0.11"
 syn = "2"
