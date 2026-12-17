@@ -1,0 +1,162 @@
+//! Native shared-library loading for Windows, Linux, and macOS using `libloading`.
+//!
+//! The backend retains the library handle for the lifetime of the plugin.
+
+use std::path::Path;
+
+use libloading::Library;
+use mu_abi::version::CoreVersion;
+use mu_protocol::plugin::PluginMetadata;
+
+use super::{PluginCandidate, PluginInstance, PluginLoader};
+
+/// Loads trusted native plugin libraries through the operating system's linker.
+#[non_exhaustive]
+#[derive(Default)]
+pub struct NativeLoader;
+
+impl NativeLoader {
+    /// Creates a native library loader without opening any libraries.
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+/// A library whose plugin ABI has not yet been accepted.
+pub struct NativeCandidate {
+    library: Library,
+}
+
+/// An initialized native plugin that keeps its library loaded.
+///
+/// Metadata access is not implemented until the metadata ABI is defined.
+pub struct NativePlugin {
+    _library: Library,
+}
+
+/// A failure to open or initialize a native plugin library.
+#[derive(Debug, thiserror::Error)]
+pub enum NativeLoadError {
+    #[error("could not open native plugin library")]
+    Open(#[source] libloading::Error),
+
+    #[error("could not resolve plugin export {name}")]
+    Export {
+        name: &'static str,
+        #[source]
+        source: libloading::Error,
+    },
+
+    #[error("plugin rejected runtime initialization")]
+    InitializationRejected,
+}
+
+impl PluginLoader for NativeLoader {
+    type Source = Path;
+    type Candidate = NativeCandidate;
+    type Error = NativeLoadError;
+
+    /// # Safety
+    ///
+    /// The library and its dependencies must have safe initialization and
+    /// termination routines. If exported, `MU_ABI_VERSION` must be a readable,
+    /// correctly aligned `CoreVersion` static, even when its value is incompatible.
+    /// Libraries advertising the host's version must uphold the plugin ABI,
+    /// including initialization and resource lifetime requirements.
+    unsafe fn open(&mut self, source: &Path) -> Result<Self::Candidate, Self::Error> {
+        // SAFETY: the caller guarantees safe initialization
+        // and termination routines for this library and its dependencies
+        let library = unsafe { Library::new(source) }.map_err(NativeLoadError::Open)?;
+        Ok(NativeCandidate { library })
+    }
+}
+
+impl PluginCandidate for NativeCandidate {
+    type Plugin = NativePlugin;
+    type Error = NativeLoadError;
+
+    fn abi_version(&mut self) -> Result<CoreVersion, Self::Error> {
+        // SAFETY: NativeLoader::open requires any MU_ABI_VERSION export to have
+        // the layout and type of a CoreVersion static
+        let version = unsafe { self.library.get::<*const CoreVersion>(b"MU_ABI_VERSION\0") }
+            .map_err(|source| NativeLoadError::Export {
+                name: "MU_ABI_VERSION",
+                source,
+            })?;
+        // SAFETY: NativeLoader::open guarantees a readable, correctly aligned static;
+        // the symbol's borrow keeps the library loaded throughout this read
+        Ok(unsafe { **version })
+    }
+
+    unsafe fn initialize(self, runtime: mu_abi::Runtime) -> Result<Self::Plugin, Self::Error> {
+        // SAFETY: the caller has checked the ABI version before initialization, and
+        // NativeLoader::open requires matching libraries to export mu_abi::Init
+        let init = unsafe { self.library.get::<mu_abi::Init>(b"mu_init\0") }.map_err(|source| {
+            NativeLoadError::Export {
+                name: "mu_init",
+                source,
+            }
+        })?;
+        // SAFETY: NativeLoader::open requires mu_init to uphold the declared ABI;
+        // the library is still loaded and this is the first plugin API call,
+        // supplying the runtime before any other plugin API can use it
+        if !unsafe { init(runtime) } {
+            return Err(NativeLoadError::InitializationRejected);
+        }
+
+        Ok(NativePlugin {
+            _library: self.library,
+        })
+    }
+}
+
+impl PluginInstance for NativePlugin {
+    /// # Panics
+    ///
+    /// Metadata access is a placeholder until the metadata ABI is defined.
+    fn metadata(&self) -> &dyn PluginMetadata {
+        todo!("read native plugin metadata once the metadata ABI is defined")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{NativeLoader, PluginCandidate, PluginLoader};
+
+    #[test]
+    fn loaded_math_plugin() {
+        let executable = std::env::current_exe().expect("test executable path is available");
+        let target_dir = executable
+            .ancestors()
+            .find(|path| {
+                matches!(
+                    path.file_name().and_then(|name| name.to_str()),
+                    Some("deps" | "build")
+                )
+            })
+            .and_then(Path::parent)
+            .expect("test executable is inside the target profile's deps or build directory");
+        let path = target_dir.join(format!("math.nu.{}", std::env::consts::DLL_EXTENSION));
+        assert!(
+            path.is_file(),
+            "math plugin is unavailable at {}; run `cargo xtask build math` first",
+            path.display()
+        );
+
+        let mut loader = NativeLoader::new();
+        // SAFETY: this artifact is the workspace's math plugin, built with the plugin ABI
+        let mut candidate = unsafe { loader.open(&path) }.expect("math plugin opens successfully");
+        assert_eq!(
+            candidate
+                .abi_version()
+                .expect("math plugin exports its ABI version"),
+            mu_abi::version::VERSION
+        );
+
+        // SAFETY: the math plugin's ABI version was verified against the host above
+        let _plugin = unsafe { candidate.initialize(crate::plugin::runtime()) }
+            .expect("math plugin accepts the runtime API");
+    }
+}

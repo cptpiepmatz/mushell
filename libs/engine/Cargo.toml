@@ -7,3 +7,6 @@ edition.workspace = true
 mu-abi.workspace = true
 mu-protocol.workspace = true
 thiserror.workspace = true
+
+[target."cfg(any(unix, windows))".dependencies]
+libloading.workspace = true

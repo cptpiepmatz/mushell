@@ -3,6 +3,9 @@ use std::error::Error;
 use mu_abi::version::CoreVersion;
 use mu_protocol::plugin::PluginMetadata;
 
+#[cfg(any(unix, windows))]
+pub mod native;
+
 /// A plugin whose ABI has been verified and whose runtime API is initialized.
 pub struct LoadedPlugin {
     plugin: Box<dyn PluginInstance>,
@@ -50,7 +53,12 @@ pub trait PluginCandidate {
     /// `true` for the native ABI) before reading metadata or invoking other APIs.
     /// WASM backends must adapt the runtime API to their memory and calling model.
     /// Failure must release the candidate's resources.
-    fn initialize(self, runtime: mu_abi::Runtime) -> Result<Self::Plugin, Self::Error>;
+    ///
+    /// # Safety
+    ///
+    /// The caller must have read this candidate's ABI version and verified that it
+    /// exactly matches the host's version before calling this method.
+    unsafe fn initialize(self, runtime: mu_abi::Runtime) -> Result<Self::Plugin, Self::Error>;
 }
 
 /// Opens plugin artifacts from a backend-specific source.
@@ -80,7 +88,13 @@ pub trait PluginLoader {
     /// Discovery happens before this call. The candidate must retain its resources
     /// independently of these borrows of the loader and source. Opening failures
     /// must release partially acquired resources.
-    fn open(&mut self, source: &Self::Source) -> Result<Self::Candidate, Self::Error>;
+    ///
+    /// # Safety
+    ///
+    /// The source must satisfy the backend's documented code-execution and ABI
+    /// representation requirements. Version checking establishes compatibility,
+    /// not the safety of arbitrary executable code.
+    unsafe fn open(&mut self, source: &Self::Source) -> Result<Self::Candidate, Self::Error>;
 }
 
 /// A failure to open, verify, or initialize a plugin.
@@ -100,20 +114,24 @@ pub enum LoadError<E> {
 ///
 /// An artifact becomes a [`LoadedPlugin`] only after its ABI version exactly
 /// matches the host and it has successfully accepted the host's runtime API.
-pub fn load<L: PluginLoader + ?Sized>(
+///
+/// # Safety
+///
+/// The source must satisfy the loader's [`PluginLoader::open`] safety requirements.
+pub unsafe fn load<L: PluginLoader + ?Sized>(
     loader: &mut L,
     source: &L::Source,
 ) -> Result<LoadedPlugin, LoadError<L::Error>> {
-    let mut candidate = loader.open(source).map_err(LoadError::Backend)?;
+    // SAFETY: the caller guarantees the loader's opening requirements for this source
+    let mut candidate = unsafe { loader.open(source) }.map_err(LoadError::Backend)?;
     let plugin = candidate.abi_version().map_err(LoadError::Backend)?;
     let host = mu_abi::version::VERSION;
     if plugin != host {
         return Err(LoadError::AbiMismatch { host, plugin });
     }
 
-    let plugin = candidate
-        .initialize(super::runtime())
-        .map_err(LoadError::Backend)?;
+    // SAFETY: this candidate's ABI version was read and exactly matched the host above
+    let plugin = unsafe { candidate.initialize(super::runtime()) }.map_err(LoadError::Backend)?;
     Ok(LoadedPlugin {
         plugin: Box::new(plugin),
     })
