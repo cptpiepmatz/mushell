@@ -6,3 +6,4 @@ edition.workspace = true
 [dependencies]
 mu-abi.workspace = true
 mu-protocol.workspace = true
+thiserror.workspace = true
