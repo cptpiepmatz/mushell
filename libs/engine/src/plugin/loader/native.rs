@@ -2,11 +2,14 @@
 //!
 //! The backend retains the library handle for the lifetime of the plugin.
 
+use std::ffi::c_void;
 use std::path::Path;
 
 use libloading::Library;
 use mu_abi::version::CoreVersion;
 use mu_protocol::plugin::PluginMetadata;
+
+use crate::plugin::OpaquePlugin;
 
 use super::{PluginCandidate, PluginInstance, PluginLoader};
 
@@ -28,10 +31,25 @@ pub struct NativeCandidate {
 }
 
 /// An initialized native plugin that keeps its library loaded.
-///
-/// Metadata access is not implemented until the metadata ABI is defined.
 pub struct NativePlugin {
+    name: String,
+    description: String,
+    version: mu_protocol::Version,
+    _instance: NativeInstance,
+}
+
+struct NativeInstance {
+    instance: *mut c_void,
+    vtable: *const mu_abi::plugin::PluginVTable,
     _library: Library,
+}
+
+impl Drop for NativeInstance {
+    fn drop(&mut self) {
+        // the metadata export transfers a live instance and its matching vtable
+        // the library stays loaded until after this destructor returns
+        unsafe { ((*self.vtable).destroy)(self.instance) };
+    }
 }
 
 /// A failure to open or initialize a native plugin library.
@@ -49,6 +67,9 @@ pub enum NativeLoadError {
 
     #[error("plugin rejected runtime initialization")]
     InitializationRejected,
+
+    #[error("plugin metadata contains an invalid semantic version: {0:?}")]
+    MetadataVersion(mu_abi::version::ParseVersionError),
 }
 
 impl PluginLoader for NativeLoader {
@@ -104,18 +125,56 @@ impl PluginCandidate for NativeCandidate {
             return Err(NativeLoadError::InitializationRejected);
         }
 
-        Ok(NativePlugin {
+        // the verified library must export the metadata factory with this ABI
+        let metadata = unsafe {
+            self.library
+                .get::<mu_abi::plugin::GetMetadata>(b"mu_plugin_metadata\0")
+        }
+        .map_err(|source| NativeLoadError::Export {
+            name: "mu_plugin_metadata",
+            source,
+        })?;
+        // runtime initialization succeeded and the library remains loaded
+        let metadata = unsafe { metadata() };
+        let instance = NativeInstance {
+            instance: metadata.instance,
+            vtable: metadata.vtable,
             _library: self.library,
+        };
+        // the instance guard also releases the plugin if version validation fails
+        let version = metadata
+            .version
+            .try_into()
+            .map_err(NativeLoadError::MetadataVersion)?;
+
+        Ok(NativePlugin {
+            name: metadata.name.into(),
+            description: metadata.description.into(),
+            version,
+            _instance: instance,
         })
     }
 }
 
 impl PluginInstance for NativePlugin {
-    /// # Panics
-    ///
-    /// Metadata access is a placeholder until the metadata ABI is defined.
-    fn metadata(&self) -> &dyn PluginMetadata {
-        todo!("read native plugin metadata once the metadata ABI is defined")
+    fn metadata(&self) -> &dyn PluginMetadata<Plugin = OpaquePlugin> {
+        self
+    }
+}
+
+impl PluginMetadata for NativePlugin {
+    type Plugin = OpaquePlugin;
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn description(&self) -> &str {
+        &self.description
+    }
+
+    fn version(&self) -> mu_protocol::Version {
+        self.version.clone()
     }
 }
 
@@ -123,7 +182,7 @@ impl PluginInstance for NativePlugin {
 mod tests {
     use std::path::Path;
 
-    use super::{NativeLoader, PluginCandidate, PluginLoader};
+    use super::{NativeLoader, PluginCandidate, PluginInstance, PluginLoader};
 
     #[test]
     fn loaded_math_plugin() {
@@ -156,7 +215,16 @@ mod tests {
         );
 
         // SAFETY: the math plugin's ABI version was verified against the host above
-        let _plugin = unsafe { candidate.initialize(crate::plugin::runtime()) }
+        let plugin = unsafe { candidate.initialize(crate::plugin::runtime()) }
             .expect("math plugin accepts the runtime API");
+        let metadata = plugin.metadata();
+        assert_eq!(metadata.name(), "math");
+        assert_eq!(metadata.description(), "");
+        assert_eq!(
+            metadata.version(),
+            env!("CARGO_PKG_VERSION")
+                .parse::<mu_protocol::Version>()
+                .expect("workspace version is valid semver")
+        );
     }
 }

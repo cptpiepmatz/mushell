@@ -1,7 +1,7 @@
 use heck::ToUpperCamelCase;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Expr, Ident, Lit, LitBool, Token};
+use syn::{Expr, Ident, Lit, LitBool, Token, Type};
 
 struct PluginMetadataEntry {
     key: Ident,
@@ -9,6 +9,8 @@ struct PluginMetadataEntry {
 }
 
 enum PluginMetadataValue {
+    Plugin(Type),
+    Create(Expr),
     Name(Expr),
     Description(Expr),
     Version(Expr),
@@ -21,6 +23,8 @@ impl Parse for PluginMetadataEntry {
         let key: Ident = input.parse()?;
         input.parse::<Token![=]>()?;
         let value = match key.to_string().as_str() {
+            "plugin" => PluginMetadataValue::Plugin(input.parse()?),
+            "create" => PluginMetadataValue::Create(input.parse()?),
             "name" => PluginMetadataValue::Name(input.parse()?),
             "description" => PluginMetadataValue::Description(input.parse()?),
             "version" => PluginMetadataValue::Version(input.parse()?),
@@ -28,6 +32,8 @@ impl Parse for PluginMetadataEntry {
             "skip_metadata_struct" => PluginMetadataValue::SkipMetadataStruct(input.parse()?),
             unknown => {
                 let suggestion = [
+                    "plugin",
+                    "create",
                     "name",
                     "description",
                     "version",
@@ -51,6 +57,8 @@ impl Parse for PluginMetadataEntry {
 
 #[derive(Default)]
 pub struct PluginMetadata {
+    plugin: Option<Type>,
+    create: Option<Expr>,
     name: Option<Expr>,
     description: Option<Expr>,
     version: Option<Expr>,
@@ -65,6 +73,8 @@ impl Parse for PluginMetadata {
 
         for PluginMetadataEntry { key, value } in entries {
             let duplicate = match value {
+                PluginMetadataValue::Plugin(value) => metadata.plugin.replace(value).is_some(),
+                PluginMetadataValue::Create(value) => metadata.create.replace(value).is_some(),
                 PluginMetadataValue::Name(value) => metadata.name.replace(value).is_some(),
                 PluginMetadataValue::Description(value) => {
                     metadata.description.replace(value).is_some()
@@ -134,12 +144,39 @@ fn plugin_metadata_ident(name: &Expr, metadata_ident: Option<Ident>) -> syn::Res
 
 pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::TokenStream> {
     let metadata: PluginMetadata = syn::parse2(input)?;
+    let plugin = metadata.plugin.ok_or_else(|| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "missing plugin type; specify `plugin = ...`",
+        )
+    })?;
     let name = plugin_name(metadata.name)?;
     let metadata_ident = plugin_metadata_ident(&name, metadata.metadata_ident)?;
+    let construct_plugin = if let Some(create) = metadata.create {
+        quote::quote! { (#create)() }
+    } else {
+        let expression = syn::parse2::<Expr>(quote::quote!(#plugin)).map_err(|_| {
+            syn::Error::new_spanned(
+                &plugin,
+                "plugin type cannot be used as a unit constructor; specify `create = ...`",
+            )
+        })?;
+        quote::quote! { #expression }
+    };
     let metadata_struct = if metadata.skip_metadata_struct.is_some_and(|skip| skip.value) {
         None
     } else {
-        Some(quote::quote! { pub struct #metadata_ident; })
+        Some(quote::quote! {
+            pub struct #metadata_ident {
+                pub plugin: #plugin,
+            }
+
+            impl #metadata_ident {
+                pub fn new(plugin: #plugin) -> Self {
+                    Self { plugin }
+                }
+            }
+        })
     };
     let description = metadata
         .description
@@ -161,6 +198,19 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
             unsafe { ::mu_plugin::init(runtime) }
         }
 
+        /// Creates metadata and transfers a fresh plugin instance to the host.
+        ///
+        /// # Safety
+        ///
+        /// Runtime initialization must have succeeded. The caller must destroy
+        /// the returned instance through its vtable before unloading this library.
+        #[unsafe(export_name = "mu_plugin_metadata")]
+        pub unsafe extern "C" fn plugin_metadata() -> ::mu_abi::plugin::PluginMetadata {
+            let plugin: #plugin = #construct_plugin;
+            let metadata = #metadata_ident::new(plugin);
+            ::mu_protocol::plugin::PluginMetadataExt::into_abi_plugin_metadata(metadata)
+        }
+
         #[cfg(not(test))]
         #[global_allocator]
         static ALLOCATOR: ::mu_plugin::alloc::PluginAlloc = ::mu_plugin::alloc::PluginAlloc;
@@ -168,6 +218,8 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         #metadata_struct
 
         impl ::mu_protocol::plugin::PluginMetadata for #metadata_ident {
+            type Plugin = #plugin;
+
             fn name(&self) -> &str {
                 #name
             }
@@ -178,6 +230,12 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
 
             fn version(&self) -> ::mu_protocol::Version {
                 #version
+            }
+        }
+
+        impl ::mu_protocol::plugin::PluginMetadataExport for #metadata_ident {
+            fn into_plugin(self) -> Self::Plugin {
+                self.plugin
             }
         }
 
