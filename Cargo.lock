@@ -1213,15 +1213,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "indoc"
-version = "2.0.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "76e7217d10630ccd0e2f599fb4093264334839c620648a103ac60b863438b05d"
-dependencies = [
- "rustversion",
-]
-
-[[package]]
 name = "ipnet"
 version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3573,13 +3564,46 @@ name = "xtask"
 version = "0.200.0"
 dependencies = [
  "anyhow",
- "cargo_metadata",
- "indoc",
  "lexopt",
- "nu-ansi-term",
+]
+
+[[package]]
+name = "xtask-build"
+version = "0.200.0"
+dependencies = [
+ "anyhow",
+ "lexopt",
+ "xtask-shared",
+]
+
+[[package]]
+name = "xtask-fmt"
+version = "0.200.0"
+dependencies = [
+ "anyhow",
+ "lexopt",
  "smol",
  "tombi-glob",
  "tombi-lib",
+ "xtask-shared",
+]
+
+[[package]]
+name = "xtask-run"
+version = "0.200.0"
+dependencies = [
+ "anyhow",
+ "lexopt",
+ "xtask-shared",
+]
+
+[[package]]
+name = "xtask-shared"
+version = "0.200.0"
+dependencies = [
+ "anyhow",
+ "cargo_metadata",
+ "nu-ansi-term",
 ]
 
 [[package]]

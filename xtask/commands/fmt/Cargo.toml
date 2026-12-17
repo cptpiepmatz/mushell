@@ -1,0 +1,22 @@
+[package]
+name = "xtask-fmt"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+build-tombi = ["dep:smol", "dep:tombi-glob", "dep:tombi-lib"]
+
+[[bin]]
+name = "xtask-fmt"
+path = "main.rs"
+
+[dependencies]
+anyhow.workspace = true
+lexopt.workspace = true
+smol = { workspace = true, optional = true }
+xtask-shared = { path = "../../shared" }
+
+# git dependencies kept in this unpublished command
+tombi-glob = { git = "https://github.com/tombi-toml/tombi", optional = true }
+tombi-lib = { git = "https://github.com/tombi-toml/tombi", optional = true }

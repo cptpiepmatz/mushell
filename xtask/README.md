@@ -12,9 +12,13 @@ cargo xtask run -- args     # arguments forwarded to mu
 cargo xtask fmt             # rust and toml formatting across the workspace
 ```
 
-`cargo xtask fmt` runs `cargo fmt --all` and formats TOML files using Tombi's
-library API, without requiring the `tombi` executable. TOML discovery uses
-`tombi-glob`, respecting repository ignore files, and formatting uses `tombi.toml`.
+`cargo xtask` lists the available commands. The small dispatcher forwards each
+command to its own package under `xtask/commands/` via `cargo run`. Build and run
+share plugin discovery and build handling through `xtask/shared`.
+
+`cargo xtask fmt` formats Rust and TOML files. If `tombi` is installed on `PATH`,
+it uses that to reduce first-time compilation. Otherwise, the required parts of
+Tombi are compiled automatically.
 The Rust toolchain must include the `rustfmt` component.
 
 Plugins are workspace packages directly inside `plugins/`. 

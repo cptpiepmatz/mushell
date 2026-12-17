@@ -1,0 +1,13 @@
+[package]
+name = "xtask-shared"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+anyhow.workspace = true
+cargo_metadata.workspace = true
+nu-ansi-term.workspace = true
