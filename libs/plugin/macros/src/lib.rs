@@ -2,7 +2,7 @@ use proc_macro::TokenStream;
 
 mod plugin;
 
-#[doc = include_str!("plugin.rs.md")]
+/// See [`PluginFields`](mu_plugin::PluginFields) for usage and the field reference.
 #[allow(rustdoc::broken_intra_doc_links)]
 #[proc_macro]
 pub fn plugin(input: TokenStream) -> TokenStream {

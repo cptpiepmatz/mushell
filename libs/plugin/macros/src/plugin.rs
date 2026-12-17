@@ -57,6 +57,7 @@ impl Parse for PluginMetadataEntry {
 
 #[derive(Default)]
 pub struct PluginMetadata {
+    keys: Vec<Ident>,
     plugin: Option<Type>,
     create: Option<Expr>,
     name: Option<Expr>,
@@ -94,6 +95,7 @@ impl Parse for PluginMetadata {
                     format!("duplicate plugin metadata field `{key}`"),
                 ));
             }
+            metadata.keys.push(key);
         }
 
         Ok(metadata)
@@ -144,6 +146,23 @@ fn plugin_metadata_ident(name: &Expr, metadata_ident: Option<Ident>) -> syn::Res
 
 pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::TokenStream> {
     let metadata: PluginMetadata = syn::parse2(input)?;
+    let keys = [
+        "plugin",
+        "create",
+        "name",
+        "description",
+        "version",
+        "metadata_ident",
+        "skip_metadata_struct",
+    ]
+    .map(|name| {
+        metadata
+            .keys
+            .iter()
+            .find(|key| *key == name)
+            .cloned()
+            .unwrap_or_else(|| Ident::new(name, proc_macro2::Span::mixed_site()))
+    });
     let plugin = metadata.plugin.ok_or_else(|| {
         syn::Error::new(
             proc_macro2::Span::call_site(),
@@ -190,6 +209,12 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
     });
 
     Ok(quote::quote! {
+        const _: () = {
+            let _ = ::mu_plugin::PluginFields {
+                #(#keys: (),)*
+            };
+        };
+
         #[unsafe(export_name = "MU_ABI_VERSION")]
         pub static ABI_VERSION: ::mu_abi::version::CoreVersion = ::mu_abi::version::VERSION;
 
