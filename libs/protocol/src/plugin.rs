@@ -1,15 +1,27 @@
-pub trait Plugin {
+use std::ffi::{CString, NulError};
+
+pub trait PluginMetadata {
     fn name(&self) -> &str;
     fn description(&self) -> &str;
     fn version(&self) -> semver::Version;
 }
 
-pub trait PluginExt: Plugin {
-    fn as_abi_plugin() -> mu_abi::plugin::Plugin;
+pub enum PluginMetadataError {
+    InvalidName(NulError),
+    InvalidDescription(NulError),
 }
 
-impl<P: Plugin + ?Sized> PluginExt for P {
-    fn as_abi_plugin() -> mu_abi::plugin::Plugin {
-        todo!()
+pub trait PluginMetadataExt: PluginMetadata {
+    fn as_abi_plugin_metadata(&self) -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError>;
+}
+
+impl<P: PluginMetadata + ?Sized> PluginMetadataExt for P {
+    fn as_abi_plugin_metadata(&self) -> Result<mu_abi::plugin::PluginMetadata, PluginMetadataError> {
+        Ok(mu_abi::plugin::PluginMetadata {
+            name: CString::new(self.name()).map_err(PluginMetadataError::InvalidName)?,
+            description: CString::new(self.description())
+                .map_err(PluginMetadataError::InvalidDescription)?,
+            version: self.version().into(),
+        })
     }
 }

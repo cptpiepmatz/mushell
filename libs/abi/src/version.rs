@@ -102,11 +102,17 @@ impl TryFrom<Version> for semver::Version {
             minor: version.core.minor,
             patch: version.core.patch,
             pre: semver::Prerelease::new(
-                version.pre.to_str().map_err(ParseVersionError::InvalidUtf8)?,
+                version
+                    .pre
+                    .to_str()
+                    .map_err(ParseVersionError::InvalidUtf8)?,
             )
             .map_err(ParseVersionError::InvalidSemver)?,
             build: semver::BuildMetadata::new(
-                version.build.to_str().map_err(ParseVersionError::InvalidUtf8)?,
+                version
+                    .build
+                    .to_str()
+                    .map_err(ParseVersionError::InvalidUtf8)?,
             )
             .map_err(ParseVersionError::InvalidSemver)?,
         })

@@ -69,6 +69,7 @@ dependencies = [
  "mu-abi",
  "mu-plugin",
  "mu-protocol",
+ "semver",
 ]
 
 [[package]]

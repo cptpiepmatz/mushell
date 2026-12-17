@@ -10,3 +10,4 @@ crate-type = ["cdylib"]
 mu-abi.workspace = true
 mu-plugin.workspace = true
 mu-protocol.workspace = true
+semver.workspace = true
