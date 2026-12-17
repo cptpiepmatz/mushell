@@ -28,3 +28,9 @@ impl<P: PluginMetadata + ?Sized> PluginMetadataExt for P {
         })
     }
 }
+
+pub trait Plugin {
+    type Metadata: PluginMetadata;
+
+    // TODO: add lifecycle hooks in the future
+}
