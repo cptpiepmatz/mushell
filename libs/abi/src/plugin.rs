@@ -8,7 +8,7 @@ use crate::version::Version;
 /// The host must call `vtable.destroy(instance)` exactly once before unloading the
 /// plugin library. Dropping this struct releases its strings, not the instance.
 #[repr(C)]
-pub struct PluginMetadata {
+pub struct PluginExport {
     pub name: String,
     pub description: String,
     pub version: Version,
@@ -27,4 +27,4 @@ pub struct PluginVTable {
 }
 
 /// Creates and transfers a fresh plugin instance after successful runtime initialization.
-pub type GetMetadata = unsafe extern "C" fn() -> PluginMetadata;
+pub type CreatePlugin = unsafe extern "C" fn() -> PluginExport;

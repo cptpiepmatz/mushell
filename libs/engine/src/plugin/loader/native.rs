@@ -9,8 +9,6 @@ use libloading::Library;
 use mu_abi::version::CoreVersion;
 use mu_protocol::plugin::PluginMetadata;
 
-use crate::plugin::OpaquePlugin;
-
 use super::{PluginCandidate, PluginInstance, PluginLoader};
 
 /// Loads trusted native plugin libraries through the operating system's linker.
@@ -126,30 +124,30 @@ impl PluginCandidate for NativeCandidate {
         }
 
         // the verified library must export the metadata factory with this ABI
-        let metadata = unsafe {
+        let create = unsafe {
             self.library
-                .get::<mu_abi::plugin::GetMetadata>(b"mu_plugin_metadata\0")
+                .get::<mu_abi::plugin::CreatePlugin>(b"mu_plugin_create\0")
         }
         .map_err(|source| NativeLoadError::Export {
-            name: "mu_plugin_metadata",
+            name: "mu_plugin_create",
             source,
         })?;
         // runtime initialization succeeded and the library remains loaded
-        let metadata = unsafe { metadata() };
+        let export = unsafe { create() };
         let instance = NativeInstance {
-            instance: metadata.instance,
-            vtable: metadata.vtable,
+            instance: export.instance,
+            vtable: export.vtable,
             _library: self.library,
         };
         // the instance guard also releases the plugin if version validation fails
-        let version = metadata
+        let version = export
             .version
             .try_into()
             .map_err(NativeLoadError::MetadataVersion)?;
 
         Ok(NativePlugin {
-            name: metadata.name.into(),
-            description: metadata.description.into(),
+            name: export.name.into(),
+            description: export.description.into(),
             version,
             _instance: instance,
         })
@@ -157,14 +155,12 @@ impl PluginCandidate for NativeCandidate {
 }
 
 impl PluginInstance for NativePlugin {
-    fn metadata(&self) -> &dyn PluginMetadata<Plugin = OpaquePlugin> {
+    fn metadata(&self) -> &dyn PluginMetadata {
         self
     }
 }
 
 impl PluginMetadata for NativePlugin {
-    type Plugin = OpaquePlugin;
-
     fn name(&self) -> &str {
         &self.name
     }

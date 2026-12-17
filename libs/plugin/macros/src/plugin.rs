@@ -225,20 +225,20 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
 
         const _: ::mu_abi::Init = init;
 
-        /// Creates metadata and transfers a fresh plugin instance to the host.
+        /// Creates and transfers a fresh plugin instance and its metadata to the host.
         ///
         /// # Safety
         ///
         /// Runtime initialization must have succeeded. The caller must destroy
         /// the returned instance through its vtable before unloading this library.
-        #[unsafe(export_name = "mu_plugin_metadata")]
-        pub unsafe extern "C" fn plugin_metadata() -> ::mu_abi::plugin::PluginMetadata {
+        #[unsafe(export_name = "mu_plugin_create")]
+        pub unsafe extern "C" fn plugin_create() -> ::mu_abi::plugin::PluginExport {
             let plugin: #plugin = #construct_plugin;
             let metadata = #metadata_ident::new(plugin);
-            ::mu_protocol::plugin::PluginMetadataExt::into_abi_plugin_metadata(metadata)
+            ::mu_protocol::plugin::into_abi_plugin_export(metadata)
         }
 
-        const _: ::mu_abi::plugin::GetMetadata = plugin_metadata;
+        const _: ::mu_abi::plugin::CreatePlugin = plugin_create;
 
         #[cfg(not(test))]
         #[global_allocator]
@@ -247,8 +247,6 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         #metadata_struct
 
         impl ::mu_protocol::plugin::PluginMetadata for #metadata_ident {
-            type Plugin = #plugin;
-
             fn name(&self) -> &str {
                 #name
             }
@@ -263,6 +261,8 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         }
 
         impl ::mu_protocol::plugin::PluginMetadataExport for #metadata_ident {
+            type Plugin = #plugin;
+
             fn into_plugin(self) -> Self::Plugin {
                 self.plugin
             }

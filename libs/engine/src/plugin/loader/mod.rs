@@ -3,8 +3,6 @@ use std::error::Error;
 use mu_abi::version::CoreVersion;
 use mu_protocol::plugin::PluginMetadata;
 
-use super::OpaquePlugin;
-
 #[cfg(any(unix, windows))]
 pub mod native;
 
@@ -14,7 +12,7 @@ pub struct LoadedPlugin {
 }
 
 impl LoadedPlugin {
-    pub fn metadata(&self) -> &dyn PluginMetadata<Plugin = OpaquePlugin> {
+    pub fn metadata(&self) -> &dyn PluginMetadata {
         self.plugin.metadata()
     }
 }
@@ -32,7 +30,7 @@ pub trait PluginInstance {
     ///
     /// Backends with fallible metadata access, such as WASM, must copy the metadata
     /// into host-owned storage before returning the loaded plugin.
-    fn metadata(&self) -> &dyn PluginMetadata<Plugin = OpaquePlugin>;
+    fn metadata(&self) -> &dyn PluginMetadata;
 }
 
 /// An opened artifact that has not yet been accepted as a plugin.

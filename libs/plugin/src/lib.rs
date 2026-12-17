@@ -9,7 +9,7 @@ pub use mu_plugin_macros::plugin;
 /// Field reference for [`plugin!`], including accepted values and defaults.
 ///
 /// The macro defines a plugin's metadata and emits its ABI version export,
-/// runtime initialization entry point, `mu_plugin_metadata` factory, and global
+/// runtime initialization entry point, `mu_plugin_create` factory, and global
 /// allocator. The plugin type and its behavior remain handwritten:
 ///
 /// ```ignore
@@ -26,7 +26,7 @@ pub use mu_plugin_macros::plugin;
 /// as a struct literal. Only `plugin` is required. A trailing comma is allowed;
 /// duplicate and unknown keys are rejected.
 ///
-/// Each call to `mu_plugin_metadata` constructs a fresh plugin and wraps it in
+/// Each call to `mu_plugin_create` constructs a fresh plugin and wraps it in
 /// the generated metadata type. Consuming ABI conversion boxes the plugin and
 /// transfers its opaque instance pointer and vtable to the host. The host must
 /// initialize the runtime first and destroy each instance through its vtable
