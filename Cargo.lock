@@ -1448,7 +1448,6 @@ dependencies = [
 name = "mu-plugin-macros"
 version = "0.200.0"
 dependencies = [
- "heck",
  "proc-macro2",
  "quote",
  "strsim",

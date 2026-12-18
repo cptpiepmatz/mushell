@@ -1,7 +1,6 @@
-use heck::ToUpperCamelCase;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Expr, Ident, Lit, LitBool, Token, Type};
+use syn::{Expr, Ident, Token, Type};
 
 struct PluginMetadataEntry {
     key: Ident,
@@ -14,8 +13,6 @@ enum PluginMetadataValue {
     Name(Expr),
     Description(Expr),
     Version(Expr),
-    MetadataIdent(Ident),
-    SkipMetadataStruct(LitBool),
 }
 
 impl Parse for PluginMetadataEntry {
@@ -28,22 +25,12 @@ impl Parse for PluginMetadataEntry {
             "name" => PluginMetadataValue::Name(input.parse()?),
             "description" => PluginMetadataValue::Description(input.parse()?),
             "version" => PluginMetadataValue::Version(input.parse()?),
-            "metadata_ident" => PluginMetadataValue::MetadataIdent(input.parse()?),
-            "skip_metadata_struct" => PluginMetadataValue::SkipMetadataStruct(input.parse()?),
             unknown => {
-                let suggestion = [
-                    "plugin",
-                    "create",
-                    "name",
-                    "description",
-                    "version",
-                    "metadata_ident",
-                    "skip_metadata_struct",
-                ]
-                .into_iter()
-                .map(|name| (name, strsim::damerau_levenshtein(unknown, name)))
-                .min_by_key(|(_, distance)| *distance)
-                .filter(|(_, distance)| *distance <= 2);
+                let suggestion = ["plugin", "create", "name", "description", "version"]
+                    .into_iter()
+                    .map(|name| (name, strsim::damerau_levenshtein(unknown, name)))
+                    .min_by_key(|(_, distance)| *distance)
+                    .filter(|(_, distance)| *distance <= 2);
                 let mut message = format!("unknown plugin metadata field `{unknown}`");
                 if let Some((name, _)) = suggestion {
                     message.push_str(&format!("; did you mean `{name}`?"));
@@ -63,8 +50,6 @@ pub struct PluginMetadata {
     name: Option<Expr>,
     description: Option<Expr>,
     version: Option<Expr>,
-    metadata_ident: Option<Ident>,
-    skip_metadata_struct: Option<LitBool>,
 }
 
 impl Parse for PluginMetadata {
@@ -81,12 +66,6 @@ impl Parse for PluginMetadata {
                     metadata.description.replace(value).is_some()
                 }
                 PluginMetadataValue::Version(value) => metadata.version.replace(value).is_some(),
-                PluginMetadataValue::MetadataIdent(value) => {
-                    metadata.metadata_ident.replace(value).is_some()
-                }
-                PluginMetadataValue::SkipMetadataStruct(value) => {
-                    metadata.skip_metadata_struct.replace(value).is_some()
-                }
             };
 
             if duplicate {
@@ -119,43 +98,9 @@ fn plugin_name(name: Option<Expr>) -> syn::Result<Expr> {
     Ok(syn::parse_quote!(#name))
 }
 
-fn plugin_metadata_ident(name: &Expr, metadata_ident: Option<Ident>) -> syn::Result<Ident> {
-    if let Some(metadata_ident) = metadata_ident {
-        return Ok(metadata_ident);
-    }
-
-    if let Expr::Lit(literal) = name
-        && let Lit::Str(name) = &literal.lit
-    {
-        let generated = format!("{}PluginMetadata", name.value().to_upper_camel_case());
-        let mut ident = syn::parse_str::<Ident>(&generated).map_err(|_| {
-            syn::Error::new_spanned(
-                name,
-                "plugin name does not produce a valid identifier; specify `metadata_ident = ...`",
-            )
-        })?;
-        ident.set_span(name.span());
-        return Ok(ident);
-    }
-
-    Err(syn::Error::new_spanned(
-        name,
-        "cannot derive an identifier from a nonliteral plugin name; specify `metadata_ident = ...`",
-    ))
-}
-
 pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::TokenStream> {
     let metadata: PluginMetadata = syn::parse2(input)?;
-    let keys = [
-        "plugin",
-        "create",
-        "name",
-        "description",
-        "version",
-        "metadata_ident",
-        "skip_metadata_struct",
-    ]
-    .map(|name| {
+    let keys = ["plugin", "create", "name", "description", "version"].map(|name| {
         metadata
             .keys
             .iter()
@@ -170,7 +115,6 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         )
     })?;
     let name = plugin_name(metadata.name)?;
-    let metadata_ident = plugin_metadata_ident(&name, metadata.metadata_ident)?;
     let construct_plugin = if let Some(create) = metadata.create {
         quote::quote! { (#create)() }
     } else {
@@ -181,21 +125,6 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
             )
         })?;
         quote::quote! { #expression }
-    };
-    let metadata_struct = if metadata.skip_metadata_struct.is_some_and(|skip| skip.value) {
-        None
-    } else {
-        Some(quote::quote! {
-            pub struct #metadata_ident {
-                pub plugin: #plugin,
-            }
-
-            impl #metadata_ident {
-                pub fn new(plugin: #plugin) -> Self {
-                    Self { plugin }
-                }
-            }
-        })
     };
     let description = metadata
         .description
@@ -234,7 +163,7 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         #[unsafe(export_name = "mu_plugin_create")]
         pub unsafe extern "C" fn plugin_create() -> ::mu_abi::plugin::PluginExport {
             let plugin: #plugin = #construct_plugin;
-            let metadata = #metadata_ident::new(plugin);
+            let metadata = PluginMetadata::new(plugin);
             ::mu_protocol::plugin::into_abi_plugin_export(metadata)
         }
 
@@ -244,9 +173,17 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         #[global_allocator]
         static ALLOCATOR: ::mu_plugin::alloc::PluginAlloc = ::mu_plugin::alloc::PluginAlloc;
 
-        #metadata_struct
+        pub struct PluginMetadata {
+            pub plugin: #plugin,
+        }
 
-        impl ::mu_protocol::plugin::PluginMetadata for #metadata_ident {
+        impl PluginMetadata {
+            pub fn new(plugin: #plugin) -> Self {
+                Self { plugin }
+            }
+        }
+
+        impl ::mu_protocol::plugin::PluginMetadata for PluginMetadata {
             fn name(&self) -> &str {
                 #name
             }
@@ -260,7 +197,7 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
             }
         }
 
-        impl ::mu_protocol::plugin::PluginMetadataExport for #metadata_ident {
+        impl ::mu_protocol::plugin::PluginMetadataExport for PluginMetadata {
             type Plugin = #plugin;
 
             fn into_plugin(self) -> Self::Plugin {

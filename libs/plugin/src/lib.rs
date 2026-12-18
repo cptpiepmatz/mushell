@@ -22,6 +22,15 @@ pub use mu_plugin_macros::plugin;
 /// impl mu_protocol::plugin::Plugin for MathPlugin {}
 /// ```
 ///
+/// The macro always generates a `PluginMetadata` struct with a public `plugin`
+/// field and a `new(plugin)` constructor. It implements
+/// [`mu_protocol::plugin::PluginMetadata`] and
+/// [`mu_protocol::plugin::PluginMetadataExport`] for this wrapper. Its Rust name
+/// is independent of the plugin's display name, including computed names.
+/// Metadata expressions can reference `self`, which is this generated wrapper;
+/// plugin state is accessible through `self.plugin`. Custom wrapper types and
+/// additional wrapper fields are not supported.
+///
 /// Pass these fields as comma-separated `key = value` entries to the macro, not
 /// as a struct literal. Only `plugin` is required. A trailing comma is allowed;
 /// duplicate and unknown keys are rejected.
@@ -69,28 +78,6 @@ pub struct PluginFields {
     /// Accepts an expression returning [`mu_protocol::Version`].
     /// Defaults to the invoking package's parsed `CARGO_PKG_VERSION`.
     pub version: (),
-
-    /// The generated metadata type's identifier.
-    ///
-    /// Defaults to the plugin name in UpperCamelCase followed by `PluginMetadata`,
-    /// for example `MathPluginMetadata` for `math`.
-    /// Required when `name` is not a string literal.
-    ///
-    /// The macro implements [`mu_protocol::plugin::PluginMetadata`] and
-    /// [`mu_protocol::plugin::PluginMetadataExport`] for this type.
-    /// The generated struct owns a public `plugin` field and provides `new(plugin)`.
-    pub metadata_ident: (),
-
-    /// Whether to omit the generated metadata struct.
-    ///
-    /// Accepts a literal `true` or `false`, defaulting to `false`.
-    /// Set to `true` to omit only the metadata struct definition. Define your own
-    /// type with the identifier specified by [`metadata_ident`](Self::metadata_ident);
-    /// the macro still implements the metadata trait for it. Metadata expressions
-    /// can then access its fields through `self`.
-    /// The custom type must own a `plugin` field of the supplied plugin type and
-    /// provide `new(plugin)` to initialize itself for the exported factory.
-    pub skip_metadata_struct: (),
 }
 
 static RUNTIME: OnceLock<mu_abi::Runtime> = OnceLock::new();

@@ -15,7 +15,6 @@ mu-protocol = { path = "libs/protocol" }
 
 anyhow = "1.0"
 cargo_metadata = "0.23"
-heck = "0.5"
 lexopt = "0.3"
 libloading = "0.9"
 nu-ansi-term = "0.50"
