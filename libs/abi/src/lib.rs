@@ -14,9 +14,9 @@ pub struct Runtime {
     pub alloc: alloc::Alloc,
 }
 
-pub type Init = unsafe extern "C" fn(runtime: Runtime) -> bool;
+pub type Init = unsafe extern "C" fn(runtime: Runtime);
 
 unsafe extern "C" {
     #[link_name = "mu_init"]
-    pub fn init(runtime: Runtime) -> bool;
+    pub fn init(runtime: Runtime);
 }

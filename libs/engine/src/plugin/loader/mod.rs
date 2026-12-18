@@ -49,8 +49,8 @@ pub trait PluginCandidate {
     /// Passes the runtime API to the plugin before accessing any other plugin API.
     ///
     /// The engine calls this only after verifying an exact ABI version match.
-    /// Implementations must require initialization to succeed (`mu_init` returning
-    /// `true` for the native ABI) before reading metadata or invoking other APIs.
+    /// Implementations must complete initialization before reading metadata or
+    /// invoking other APIs.
     /// WASM backends must adapt the runtime API to their memory and calling model.
     /// Failure must release the candidate's resources.
     ///

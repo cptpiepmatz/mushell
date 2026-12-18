@@ -219,7 +219,7 @@ pub fn plugin(input: proc_macro2::TokenStream) -> syn::Result<proc_macro2::Token
         pub static ABI_VERSION: ::mu_abi::version::CoreVersion = ::mu_abi::version::VERSION;
 
         #[unsafe(export_name = "mu_init")]
-        pub unsafe extern "C" fn init(runtime: ::mu_abi::Runtime) -> bool {
+        pub unsafe extern "C" fn init(runtime: ::mu_abi::Runtime) {
             unsafe { ::mu_plugin::init(runtime) }
         }
 

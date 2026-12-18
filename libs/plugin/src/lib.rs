@@ -95,6 +95,12 @@ pub struct PluginFields {
 
 static RUNTIME: OnceLock<mu_abi::Runtime> = OnceLock::new();
 
-pub unsafe extern "C" fn init(runtime: mu_abi::Runtime) -> bool {
-    RUNTIME.set(runtime).is_ok()
+/// Installs the shared host runtime unless it is already installed.
+///
+/// # Safety
+///
+/// Callers must supply the shared host allocator, whose callbacks must remain
+/// valid for as long as the plugin library can use them.
+pub unsafe extern "C" fn init(runtime: mu_abi::Runtime) {
+    let _ = RUNTIME.set(runtime);
 }

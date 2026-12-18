@@ -63,9 +63,6 @@ pub enum NativeLoadError {
         source: libloading::Error,
     },
 
-    #[error("plugin rejected runtime initialization")]
-    InitializationRejected,
-
     #[error("plugin metadata contains an invalid semantic version: {0:?}")]
     MetadataVersion(mu_abi::version::ParseVersionError),
 }
@@ -119,9 +116,7 @@ impl PluginCandidate for NativeCandidate {
         // SAFETY: NativeLoader::open requires mu_init to uphold the declared ABI;
         // the library is still loaded and this is the first plugin API call,
         // supplying the runtime before any other plugin API can use it
-        if !unsafe { init(runtime) } {
-            return Err(NativeLoadError::InitializationRejected);
-        }
+        unsafe { init(runtime) };
 
         // the verified library must export the metadata factory with this ABI
         let create = unsafe {
